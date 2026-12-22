@@ -13,6 +13,7 @@ I'm Lea, a Computer Science & AI + Business Administration student at IE Univers
   - [Survival Council](https://github.com/lpesseygirod/survival-council): an AI that gets $50 and has to pay its own way.
   - [TradeBunny](https://github.com/lpesseygirod/tradebunny/tree/investment-council): an AI investment committee where a plain-code risk engine has the only veto and I approve every trade.
   - [Studiply](https://github.com/lpesseygirod/studiply): a study app for the iPhone and the web.
+  - [ArbBot](https://github.com/lpesseygirod/arbbot): a flash-loan arbitrage bot tested on the real market without real money, with a [live demo](https://lpesseygirod.github.io/arbbot/).
 - **Skills:** what I work with, and where I've used each one.
 - **Contact:** email, LinkedIn and GitHub.
 
@@ -34,6 +35,7 @@ memoji.png     my memoji on the home page (touch its head)
 photo.jpg      my photo on the "Me" page
 cv.pdf         my CV
 demos/         demo recordings and screenshots for each project
+arbbot/        ArbBot's live demo: its dashboard with recorded data
 ```
 
 ## Run it locally

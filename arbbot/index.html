@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArbBot</title>
+  <link rel="stylesheet" href="static/style.css">
+  <meta name="description" content="A flash-loan arbitrage bot on BNB Chain, tested on the real market without real money.">
+</head>
+<!-- The design is a sea chart: break-even is the water line. White = the money,
+     sand = what you control, blue = what the market did, magenta = the bot's notes. -->
+<body data-demo="demo-data/" data-state="offline" data-mode="SIMULATION">
+
+  <!-- ───────────── top line: which mode, is it running, stop it ───────────── -->
+  <header class="top">
+    <h1>ArbBot</h1>
+    <p class="mode" id="mode">Simulation</p>
+    <p class="state"><span id="state-icon" aria-hidden="true">○</span> <b id="state-text">Offline</b> <span class="sub" id="state-age"></span></p>
+    <div class="controls" role="group" aria-label="Bot controls">
+      <button id="btn-start" class="b" title="Continue scanning">Start</button>
+      <button id="btn-pause" class="b" title="Stop scanning, keep the bot running">Pause</button>
+      <span class="killwrap"><button id="btn-kill" class="kill" title="Emergency stop: stays stopped until you reset it">Kill switch</button></span>
+      <button id="btn-reset" class="b" hidden>Reset kill switch</button>
+    </div>
+  </header>
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <main>
+    <!-- ───────────── for someone seeing this for the first time ───────────── -->
+    <p class="band intro" id="intro">A bot that looks for the same token priced differently on two exchanges, and test-runs
+      every trade on the real <span class="chain-name">BNB Chain</span> market without spending real money.</p>
+
+    <!-- ───────────── the answer: how much money ───────────── -->
+    <section class="band money" aria-label="Money">
+      <div>
+        <h2>Your virtual money</h2>
+        <p class="big" id="w-value">–</p>
+        <p id="w-delta"></p>
+      </div>
+      <div class="real">
+        <h2>Real money</h2>
+        <p class="big" id="w-real">–</p>
+        <p id="w-real-sub"></p>
+      </div>
+      <form class="try" id="run-form" novalidate aria-labelledby="run-title">
+        <h2 id="run-title">Try your own amount</h2>
+        <div class="field"><label for="run-start">Start with ($)</label>
+          <input id="run-start" type="number" min="1" max="10000000" step="any" inputmode="decimal" required></div>
+        <div class="field"><label for="run-trade">Each trade ($)</label>
+          <input id="run-trade" type="number" min="1" max="10000000" step="any" inputmode="decimal" placeholder="best size"></div>
+        <div class="field"><label for="run-from">From</label>
+          <input id="run-from" type="date" aria-describedby="run-note"></div>
+        <div class="actions"><button class="b solid" type="submit" id="run-go">Start a new run</button></div>
+        <p class="sub" id="run-note"><span id="run-from-note">Leave From empty to start now, or pick any day: a past one replays what the bot found since then.</span>
+          Trades borrow their money, so the profit depends on the trade size, not on what you start with.</p>
+        <p class="message" id="run-msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- ───────────── the obvious question: why only virtual money ───────────── -->
+    <section class="band why" aria-labelledby="why-title">
+      <div>
+        <h2 id="why-title">Why isn't this real money?</h2>
+        <p class="answer">Because other bots are faster.</p>
+        <p>A gap opens when someone makes a big swap. The bots that win put their trade in the
+          same block, right behind it. Most of those swaps (88%) go privately to block builders,
+          so those bots know first, and they pay to be first.</p>
+        <p>This bot reads prices from a public node and has its answer about one block later at
+          best. By then the gap is gone. The virtual money above assumes it won every race.</p>
+        <p><a href="https://github.com/lpesseygirod/arbbot/blob/main/FINDINGS.md" target="_blank" rel="noopener noreferrer">The full findings</a></p>
+      </div>
+      <figure class="race">
+        <figcaption>Profit still there for the taking after a swap opens a gap
+          <span class="sub">BNB Chain, every gap in 90 minutes on 4 Dec 2026</span></figcaption>
+        <ol>
+          <li><span class="when">At the swap</span><span class="bar" style="--w: 100%"></span><b class="num">$1,445</b></li>
+          <li><span class="when">1 block later, 0.45 s</span><span class="bar" style="--w: 87%"></span><b class="num">$1,257</b></li>
+          <li class="us"><span class="when">2 blocks later, 0.9 s</span><span class="bar" style="--w: 0.24%"></span><b class="num">$3.45</b>
+            <span class="flag">the earliest a trade from this bot could land</span></li>
+        </ol>
+      </figure>
+    </section>
+
+    <!-- ───────────── the picture: every pair against break-even ───────────── -->
+    <section class="picture" aria-labelledby="e-title">
+      <div class="pad">
+        <h2 id="e-title">Would a trade make money right now?</h2>
+        <p id="e-answer">Waiting for the first scan.</p>
+        <p class="sub">Each step is one pair of tokens: what it would win or lose per $10,000 traded, after fees.</p>
+      </div>
+      <div class="chart" id="edges"></div>
+      <details class="pad sand"><summary>All pairs as a list</summary><div class="scroll" id="table-edges"></div></details>
+    </section>
+
+    <!-- ───────────── what you can change ───────────── -->
+    <section class="band sand" aria-labelledby="t-title">
+      <div class="settings">
+        <div>
+          <h2 id="t-title">Trade settings</h2>
+          <p class="sub">Trades use borrowed money. The bot picks the best size between the smallest and the largest.</p>
+          <form id="trade-form" novalidate>
+            <div class="field"><label for="t-min">Smallest trade ($)</label>
+              <input id="t-min" data-key="min_trade_usd" type="number" min="1" max="10000000" step="any" inputmode="decimal"><small></small></div>
+            <div class="field"><label for="t-max">Largest trade ($)</label>
+              <input id="t-max" data-key="max_trade_usd" type="number" min="1" max="10000000" step="any" inputmode="decimal"><small></small></div>
+            <div class="field"><label for="t-profit">Minimum profit ($)</label>
+              <input id="t-profit" data-key="min_profit_usd" type="number" min="0" max="1000000" step="any" inputmode="decimal"><small></small></div>
+            <div class="field"><label for="t-gas">Gas limit (% of profit)</label>
+              <input id="t-gas" data-key="max_gas_pct_of_profit" type="number" min="1" max="100" step="any" inputmode="decimal"><small></small></div>
+            <div class="actions">
+              <button class="b solid" type="submit">Save</button>
+              <button class="b" type="button" id="btn-trade-reset">Use defaults</button>
+            </div>
+          </form>
+          <p id="trade-msg" class="message" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── the wallet over time ───────────── -->
+    <section class="band sea-1 split">
+      <div>
+        <h2>Virtual money over time</h2>
+        <div class="chart" id="chart-wallet"></div>
+      </div>
+      <div>
+        <h2>Last virtual trades</h2>
+        <div class="rows" id="w-recent"></div>
+      </div>
+    </section>
+
+    <!-- ───────────── what happened to every gap ───────────── -->
+    <section class="band sea-2" aria-labelledby="g-title">
+      <div class="head">
+        <h2 id="g-title">Where did every price gap go?</h2>
+        <div class="range" role="group" aria-label="Time range"></div>
+      </div>
+      <div class="split">
+        <ol class="line" id="countdown"></ol>
+        <div>
+          <h3 id="gaps-title">Gaps checked per day</h3>
+          <p class="sub"><span class="flagkey" aria-hidden="true"></span> looked profitable</p>
+          <div class="chart" id="chart-gaps"></div>
+          <details><summary>As a list</summary><div class="scroll" id="table-gaps"></div></details>
+          <div id="real-trades" hidden>
+            <h3>Real trades</h3>
+            <p id="real-text"></p>
+            <div class="chart" id="chart-real"></div>
+          </div>
+        </div>
+      </div>
+      <details class="more"><summary>More results: best pairs, best routes, gas</summary>
+        <div class="thirds">
+          <div><h3>Pairs that looked profitable</h3><div id="best-pairs"></div></div>
+          <div><h3>Routes that looked profitable</h3><div id="best-dexes"></div></div>
+          <div><h3>Gas per day</h3><div class="chart" id="chart-gas"></div>
+            <details><summary>As a list</summary><div class="scroll" id="table-gas"></div></details></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ───────────── council: the automatic review ───────────── -->
+    <section class="band">
+      <div class="council" aria-labelledby="c-title" role="group">
+        <div class="head">
+          <h2 id="c-title">The bot's own review</h2>
+          <button id="btn-council-reset" class="b" title="Go back to the default settings">Undo its changes</button>
+        </div>
+        <p id="c-verdict"></p>
+        <div id="c-findings"></div>
+        <p id="c-tuning"></p>
+        <div id="c-history"></div>
+      </div>
+    </section>
+
+    <!-- ───────────── log ───────────── -->
+    <section class="band log" aria-labelledby="l-title">
+      <div class="head">
+        <h2 id="l-title">Log</h2>
+        <div class="tabs" role="tablist" aria-label="Log">
+          <button role="tab" data-tab="feed" aria-selected="true">Live gaps</button>
+          <button role="tab" data-tab="missed">Biggest missed</button>
+          <button role="tab" data-tab="simulations">Test-runs</button>
+          <button role="tab" data-tab="trades">Real trades</button>
+          <button role="tab" data-tab="events">Events</button>
+        </div>
+      </div>
+      <div class="range" id="log-range" role="group" aria-label="Time range" hidden></div>
+      <div class="rows" id="log" role="tabpanel" aria-labelledby="l-title"></div>
+      <button class="b" id="log-more" hidden></button>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <dl>
+      <div><dt>Market</dt><dd id="s-chain">–</dd></div>
+      <div title="Latest block the bot read"><dt>Block</dt><dd id="s-block">–</dd></div>
+      <div title="Trading pools watched"><dt>Pools</dt><dd id="s-pools">–</dd></div>
+      <div title="How long the last scan took"><dt>Scan</dt><dd id="s-scan">–</dd></div>
+      <div title="How long the blockchain node takes to answer"><dt>Node reply</dt><dd id="s-latency">–</dd></div>
+      <div id="wallet-box" hidden><dt>Wallet</dt><dd id="s-wallet">–</dd></div>
+    </dl>
+  </footer>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script src="static/app.js" type="module"></script>
+</body>
+</html>
