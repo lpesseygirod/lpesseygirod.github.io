@@ -9,7 +9,7 @@ I'm Lea, a Computer Science & AI + Business Administration student at IE Univers
 - **Me:** a short introduction, my photo and my CV.
 - **Projects:** a page for each project, with what it does, how it works, the stack and a demo you can play:
   - [Sylvie](https://github.com/lpesseygirod/sylvie): my personal AI assistant that runs on my laptop.
-  - [KORE](https://github.com/lpesseygirod/kore): a voice companion for older people who speak Spanish.
+  - [EliObe](https://eliobe.com): a voice companion app in Spanish for older people (iPhone and Android), which started as [KORE](https://github.com/lpesseygirod/kore).
   - [Survival Council](https://github.com/lpesseygirod/survival-council): an AI that gets $50 and has to pay its own way.
   - [TradeBunny](https://github.com/lpesseygirod/tradebunny/tree/investment-council): an AI investment committee where a plain-code risk engine has the only veto and I approve every trade.
   - [Studiply](https://github.com/lpesseygirod/studiply): a study app for the iPhone and the web.
